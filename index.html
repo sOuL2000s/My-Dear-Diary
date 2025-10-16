@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My Dear Diary</title>
+
+    <!-- PWA related meta tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#fdfdfd">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- Google Fonts for a minimal, elegant touch -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Roboto:wght@300;400&display=swap" rel="stylesheet">
+
+
+    <style>
+        /* Global Reset */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --diary-bg: #f5f5f5; /* Lighter, subtle background for the diary container */
+            --page-bg: #ffffff; /* Pure white for clean page look */
+            --paper-texture: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="28px"><rect x="0" y="0" width="100%" height="100%" fill="none"/><line x1="0" y1="27" x2="100%" y2="27" stroke="%23e8e8e8" stroke-width="1"/></svg>');
+            --text-color: #333333;
+            --secondary-text-color: #666;
+            --accent-color: #a0522d; /* Warm brown */
+            --accent-dark: #8b4513; /* Darker warm brown */
+            --shadow-color: rgba(0, 0, 0, 0.08); /* Softer shadow */
+            --cover-color: #8b4513; /* Rich brown for the cover */
+            --cover-text-color: #fdfdfd;
+            --border-radius-lg: 10px;
+            --border-radius-md: 6px;
+            --border-radius-sm: 4px;
+            --border-color: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif; /* Modern, clean font for body */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(to right, #f8f8f8, #e8e8e8); /* Lighter, softer body background */
+            color: var(--text-color);
+            overflow: hidden;
+            font-size: 16px; /* Base font size */
+        }
+
+        /* --- User Controls (Logout, Status) --- */
+        #user-controls {
+            position: fixed; /* Use fixed for better mobile positioning */
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            z-index: 100;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 12px;
+            border-radius: var(--border-radius-md);
+            box-shadow: 0 4px 15px var(--shadow-color);
+            border: 1px solid var(--border-color);
+        }
+        #user-controls #logout-button {
+            margin: 0;
+            padding: 8px 15px;
+            font-size: 0.9em;
+            background-color: var(--accent-color);
+            color: white;
+            border-radius: var(--border-radius-sm);
+        }
+        #user-controls #logout-button:hover {
+            background-color: var(--accent-dark);
+        }
+        #user-controls #user-status {
+            margin: 0;
+            color: var(--secondary-text-color);
+            font-size: 0.85em;
+            line-height: 1.4;
+        }
+
+        /* --- Diary Container --- */
+        .diary-container {
+            position: relative;
+            width: 90%;
+            max-width: 900px;
+            height: 60vh;
+            max-height: 700px;
+            display: flex;
+            perspective: 2000px;
+            box-shadow: 0 15px 40px var(--shadow-color); /* More prominent, softer shadow */
+            border-radius: var(--border-radius-lg);
+            background-color: var(--diary-bg);
+            margin: 20px;
+            transition: background-color 0.8s ease-in-out;
+            border: 1px solid var(--border-color); /* Subtle border for definition */
+        }
+
+        /* --- Diary Cover --- */
+        .diary-cover {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--cover-color);
+            border-radius: var(--border-radius-lg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: var(--cover-text-color);
+            z-index: 10;
+            transition: transform 0.8s ease-in-out, background-color 0.8s ease-in-out;
+            transform-origin: left center;
+            padding: 20px;
+            will-change: transform;
+            cursor: pointer; /* Indicate it's clickable */
+            user-select: none;
+            text-align: center;
+        }
+        .diary-container.open .diary-cover {
+            transform: rotateY(-180deg);
+            background-color: var(--diary-bg);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .diary-cover h1 {
+            font-family: 'Cormorant Garamond', serif; /* Elegant serif font */
+            font-size: clamp(2.2em, 5vw, 3.5em);
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+        .diary-cover p {
+            font-family: 'Cormorant Garamond', serif; /* Matching font */
+            font-style: italic;
+            font-size: clamp(1em, 2.5vw, 1.4em);
+            margin-bottom: 25px;
+            opacity: 0.9;
+        }
+        #login-button {
+            padding: 12px 25px;
+            font-size: 1.1em;
+            background-color: var(--cover-text-color);
+            color: var(--accent-dark);
+            border: none;
+            border-radius: var(--border-radius-md);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        #login-button:hover {
+            background-color: #eee;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.25);
+        }
+
+        /* --- Diary Pages (Left and Right) --- */
+        .diary-page {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background-color: var(--page-bg);
+            padding: 25px;
+            border-radius: var(--border-radius-lg);
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.05); /* Softer inner shadow */
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .left-page {
+            left: 0;
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            z-index: 1;
+            border-right: 1px solid var(--border-color); /* Spine effect */
+        }
+        .right-page {
+            right: 0;
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            z-index: 2;
+            border-left: 1px solid var(--border-color); /* Spine effect */
+        }
+        .diary-page::-webkit-scrollbar {
+            width: 8px;
+        }
+        .diary-page::-webkit-scrollbar-thumb {
+            background-color: var(--accent-color);
+            border-radius: 4px;
+        }
+        .diary-page::-webkit-scrollbar-track {
+            background-color: #f9f9f9;
+        }
+
+        .page-content {
+            flex-grow: 1;
+            line-height: 1.7; /* Improved line spacing */
+            white-space: pre-wrap;
+            font-size: clamp(0.95em, 1.8vw, 1.05em); /* Slightly larger, more readable text */
+            font-family: 'Cormorant Garamond', serif; /* Elegant font for entries */
+            background-image: var(--paper-texture);
+            background-size: 100% 28px; /* Adjusted line spacing */
+            padding-top: 5px;
+            min-height: 100%;
+            position: relative; /* For absolute positioning of edit/delete buttons */
+        }
+        .page-content strong {
+            display: block;
+            font-size: 1.2em;
+            margin-bottom: 0.6em;
+            color: var(--accent-dark); /* More prominent date */
+            font-weight: 600; /* Bolder date */
+            line-height: 1.3;
+        }
+        .page-content p {
+             margin-bottom: 1.2em;
+             hyphens: auto; /* Enable hyphenation for better text flow */
+        }
+
+        /* Entry Actions - Edit/Delete buttons */
+        .entry-actions {
+            position: absolute;
+            bottom: 50px; /* Pushed higher up to clear nav buttons */
+            right: 15px; /* Adjust right for padding */
+            display: flex;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.2s ease-in-out;
+            z-index: 4; /* Ensure it's above diary-controls (z-index 3) */
+        }
+        .page-content:hover .entry-actions,
+        .entry-actions:focus-within { /* Show on hover of content or focus within actions */
+            opacity: 1;
+        }
+
+        .entry-actions .action-button.small {
+            padding: 4px 8px;
+            font-size: 0.75em;
+            border-radius: var(--border-radius-sm);
+            box-shadow: none; /* No shadow for these smaller buttons */
+            background-color: #eee;
+            color: var(--secondary-text-color);
+        }
+        .entry-actions .action-button.small:hover {
+            background-color: var(--accent-color);
+            color: white;
+            transform: none; /* No vertical transform on these */
+        }
+        .entry-actions .action-button.small.delete-button:hover {
+            background-color: #dc3545; /* Red for delete */
+            color: white;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 15px; /* More space from the bottom */
+            font-size: 0.85em;
+            color: #aaa;
+            width: calc(100% - 50px); /* Account for padding */
+            text-align: center;
+        }
+        .left-page .page-number {
+            left: 25px;
+        }
+        .right-page .page-number {
+            right: 25px;
+        }
+
+        /* --- Diary Controls (Navigation) --- */
+        .diary-controls {
+            position: absolute;
+            bottom: 25px; /* More space from bottom */
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px; /* Increased gap */
+            z-index: 3;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none;
+            flex-wrap: wrap; /* Allow buttons to wrap on smaller screens if needed */
+            justify-content: center; /* Center buttons horizontally */
+        }
+        .diary-container.open .diary-controls {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .nav-button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px; /* Larger buttons */
+            border-radius: var(--border-radius-md);
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 3px 8px var(--shadow-color);
+        }
+        .nav-button:hover:not(:disabled) {
+            background-color: var(--accent-dark);
+            transform: translateY(-2px);
+        }
+        .nav-button:active {
+            transform: translateY(1px);
+        }
+        .nav-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* --- Entry Form --- */
+        .entry-form-container {
+            position: absolute;
+            top: 0; /* Align with top of diary pages */
+            left: 50%; /* Position it on the right half */
+            width: 50%; /* Take up the entire right half */
+            height: 100%; /* Take full height */
+            background-color: var(--page-bg);
+            padding: 25px; /* Match diary page padding */
+            border-radius: var(--border-radius-lg);
+            border-top-left-radius: 0; /* Match right-page styling */
+            border-bottom-left-radius: 0; /* Match right-page styling */
+            box-shadow: 0 8px 25px var(--shadow-color); /* Softer, larger shadow */
+            display: none; /* Initially hidden by default */
+            flex-direction: column;
+            gap: 12px; /* Increased gap */
+            z-index: 5;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-out;
+            pointer-events: none;
+            transform: translateY(10px); /* Slight initial offset */
+            border: 1px solid var(--border-color);
+            border-left: none; /* No double border with the right page */
+            overflow-y: auto; /* Allow scrolling for long forms */
+        }
+        /* Ensure entry form is shown when diary is open AND it's explicitly marked visible by JS */
+        .diary-container.open .entry-form-container.visible { /* New class 'visible' */
+            display: flex;
+            opacity: 1;
+            pointer-events: all;
+            transform: translateY(0);
+        }
+
+        /* Hide right page content when the form is active - DESKTOP ONLY */
+        @media (min-width: 769px) { /* Apply only on wider screens */
+            .diary-container.form-active .right-page-content {
+                display: none;
+            }
+            .diary-container.form-active .right-page-num { /* Also hide page number */
+                display: none;
+            }
+        }
+
+        .entry-form-container h2 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.4em;
+            color: var(--accent-dark);
+            margin-bottom: 5px;
+        }
+        #current-entry-date {
+            font-size: 0.9em;
+            color: var(--secondary-text-color);
+            font-style: italic;
+            margin-bottom: 5px;
+            display: none; /* Initially hidden, shown when editing */
+        }
+
+        #new-entry-text {
+            width: 100%;
+            min-height: 120px; /* Increased min-height */
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-sm);
+            font-family: 'Cormorant Garamond', serif; /* Consistent font */
+            font-size: 1em;
+            resize: vertical;
+            line-height: 1.6; /* Improved line height */
+            background-image: var(--paper-texture);
+            background-size: 100% 28px;
+            background-repeat: repeat-y;
+            padding-top: 5px;
+            color: var(--text-color);
+        }
+        #new-entry-text:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(160, 82, 45, 0.2);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end; /* Align buttons to the right */
+            margin-top: 5px;
+        }
+
+        .action-button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--border-radius-md);
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 3px 8px var(--shadow-color);
+        }
+        .action-button:hover {
+            background-color: var(--accent-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 12px rgba(0,0,0,0.12);
+        }
+        .action-button:active {
+            transform: translateY(1px);
+        }
+        .action-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        .action-button.secondary {
+            background-color: #f0f0f0;
+            color: var(--secondary-text-color);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.05);
+        }
+        .action-button.secondary:hover {
+            background-color: #e0e0e0;
+            color: var(--text-color);
+            box-shadow: 0 5px 12px rgba(0,0,0,0.08);
+        }
+
+        /* --- Toasts / Notifications --- */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+            pointer-events: none; /* Allow clicks through to content below */
+        }
+        .toast {
+            background-color: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 12px 25px;
+            border-radius: var(--border-radius-md);
+            font-size: 0.9em;
+            opacity: 0;
+            animation: fadein 0.5s forwards, fadeout 0.5s 2.5s forwards;
+            min-width: 240px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 768px) {
+            #user-controls {
+                top: 10px;
+                left: 10px;
+                padding: 10px;
+                gap: 6px;
+                flex-direction: row; /* Horizontal on small screens */
+                align-items: center;
+            }
+            #user-controls #logout-button {
+                padding: 6px 12px;
+                font-size: 0.85em;
+            }
+            #user-controls #user-status {
+                font-size: 0.8em;
+            }
+
+            .diary-container {
+                flex-direction: column;
+                height: auto;
+                min-height: 90vh;
+                max-width: 95%;
+                margin: 10px;
+            }
+
+            .diary-cover {
+                width: 100%;
+                height: 45vh; /* Cover takes less space on mobile */
+                border-radius: var(--border-radius-lg);
+                transform-origin: top center;
+            }
+            .diary-container.open .diary-cover {
+                transform: rotateX(-180deg); /* Flip up on mobile */
+                z-index: 0;
+            }
+
+            .diary-cover h1 {
+                font-size: clamp(1.8em, 7vw, 2.5em);
+            }
+            .diary-cover p {
+                font-size: clamp(0.9em, 3vw, 1.1em);
+                margin-bottom: 15px;
+            }
+            #login-button {
+                padding: 10px 20px;
+                font-size: 1em;
+            }
+
+            .diary-page {
+                width: 100%;
+                height: auto; /* Allow height to auto adjust with content */
+                min-height: 40vh; /* Minimum height for pages */
+                position: relative;
+                top: auto;
+                left: auto;
+                right: auto;
+                margin-top: 10px;
+                box-shadow: 0 5px 15px var(--shadow-color);
+                border: 1px solid var(--border-color); /* Re-add border for separation */
+                border-radius: var(--border-radius-md);
+            }
+            .left-page, .right-page {
+                border-radius: var(--border-radius-md);
+                margin: 5px 0;
+                border-left: 1px solid var(--border-color); /* Ensure consistent borders */
+                border-right: 1px solid var(--border-color);
+            }
+            .left-page { order: 1; }
+            .right-page { order: 2; }
+
+            .page-content {
+                font-size: clamp(0.9em, 4vw, 1em);
+                padding-bottom: 40px; /* Make space for action buttons at bottom of page */
+            }
+            .page-content strong {
+                font-size: 1.1em;
+            }
+
+            .entry-actions {
+                bottom: 5px;
+                right: 5px;
+                opacity: 1; /* Always visible on mobile */
+            }
+
+            .diary-controls {
+                bottom: 15px;
+                gap: 15px;
+            }
+            .nav-button {
+                padding: 8px 15px;
+                font-size: 1em;
+            }
+
+            .entry-form-container {
+                width: calc(100% - 20px); /* Full width on mobile */
+                top: auto;
+                right: 10px;
+                left: 10px;
+                bottom: 10px;
+                z-index: 10;
+                position: fixed; /* Fixed position for form */
+                background-color: var(--page-bg);
+                padding: 15px;
+                border-radius: var(--border-radius-md);
+                box-shadow: 0 -5px 15px var(--shadow-color);
+                max-height: 50%; /* Limit height to prevent covering entire screen */
+                overflow-y: auto;
+                border-top-left-radius: var(--border-radius-md); /* Restore full rounded corners */
+                border-bottom-left-radius: var(--border-radius-md);
+                border-left: 1px solid var(--border-color); /* Re-add border for mobile */
+            }
+            #new-entry-text {
+                min-height: 90px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #user-controls {
+                top: 5px;
+                left: 5px;
+                padding: 8px;
+            }
+            .diary-container {
+                margin: 5px;
+            }
+            .diary-cover h1 {
+                font-size: 2em;
+            }
+            .diary-cover p {
+                font-size: 1em;
+            }
+            #login-button {
+                padding: 8px 15px;
+                font-size: 0.9em;
+            }
+            .action-button {
+                padding: 8px 15px;
+                font-size: 0.9em;
+            }
+            .entry-form-container {
+                padding: 10px;
+                bottom: 5px;
+                left: 5px;
+                right: 5px;
+            }
+            #new-entry-text {
+                min-height: 70px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="user-controls" style="display: none;">
+        <button id="logout-button" class="action-button secondary">Sign out</button>
+        <span id="user-status"></span>
+    </div>
+
+    <div class="diary-container">
+        <div class="diary-cover" id="diary-cover">
+            <h1>My Dear Diary</h1>
+            <p>Your thoughts, preserved digitally.</p>
+            <button id="login-button" class="action-button">Sign in with Google</button>
+        </div>
+        <div class="diary-page left-page" id="left-page">
+            <div class="page-content" id="left-page-content"></div>
+            <p class="page-number left-page-num" id="left-page-number"></p>
+        </div>
+        <div class="diary-page right-page" id="right-page">
+            <div class="page-content" id="right-page-content"></div>
+            <p class="page-number right-page-num" id="right-page-number"></p>
+        </div>
+        <div class="diary-controls">
+            <button id="prev-page" class="nav-button">&lt; Prev</button>
+            <button id="new-entry-btn" class="nav-button">New Entry</button>
+            <button id="next-page" class="nav-button">Next &gt;</button>
+        </div>
+
+        <div class="entry-form-container" id="entry-form-container">
+            <h2 id="form-title">New Entry</h2>
+            <span id="current-entry-date" style="display: none;"></span>
+            <textarea id="new-entry-text" placeholder="Write your thoughts here..."></textarea>
+            <div class="form-actions">
+                <button id="cancel-edit-button" class="action-button secondary" style="display: none;">Cancel</button>
+                <button id="save-entry-button" class="action-button">Add Entry</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+    <script>
+        // --- Configuration ---
+        const CLIENT_ID = '937851485295-1a0etoej14h316ks5ihr43gdubq1oa1m.apps.googleusercontent.com'; // <--- IMPORTANT: Replace with your Client ID
+        const DISCOVERY_DOCS = ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'];
+        const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+        const DIARY_FILE_NAME = 'MyDearDiary.json';
+
+        // --- Global State ---
+        let tokenClient;
+        let gapiInited = false;
+        let gisInited = false;
+        let entries = [];
+        let currentPageIndex = 0;
+        let driveFileId = null;
+        let editingEntryId = null;
+
+        // --- Google API Integration Callbacks (Moved to top for global availability) ---
+        function gapiLoaded() {
+            gapi.load('client', initializeGapiClient);
+        }
+
+        function gisLoaded() {
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: (tokenResponse) => {
+                    if (tokenResponse.error !== undefined) {
+                        console.error('Google Sign-In Error:', tokenResponse);
+                        showToast('Sign-in failed: ' + tokenResponse.error, 5000);
+                        return;
+                    }
+                    gapi.client.setToken(tokenResponse);
+                    updateSignInStatus(true);
+                },
+            });
+            gisInited = true;
+            maybeEnableButtons();
+        }
+
+        // --- DOM Elements ---
+        const diaryCover = document.getElementById('diary-cover');
+        const loginButton = document.getElementById('login-button');
+        const logoutButton = document.getElementById('logout-button');
+        const userStatusSpan = document.getElementById('user-status');
+        const userControlsDiv = document.getElementById('user-controls');
+        const leftPageContent = document.getElementById('left-page-content');
+        const rightPageContent = document.getElementById('right-page-content');
+        const leftPageNumber = document.getElementById('left-page-number');
+        const rightPageNumber = document.getElementById('right-page-number');
+        const prevPageBtn = document.getElementById('prev-page');
+        const nextPageBtn = document.getElementById('next-page');
+        const newEntryBtn = document.getElementById('new-entry-btn');
+        const saveEntryButton = document.getElementById('save-entry-button');
+        const newEntryText = document.getElementById('new-entry-text');
+        const diaryContainer = document.querySelector('.diary-container');
+        const entryFormContainer = document.getElementById('entry-form-container');
+        const formTitle = document.getElementById('form-title');
+        const currentEntryDateSpan = document.getElementById('current-entry-date');
+        const cancelEditButton = document.getElementById('cancel-edit-button');
+        const toastContainer = document.getElementById('toast-container');
+
+        // --- Utility Functions ---
+        function generateUniqueId() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        function formatDate(dateString) {
+            const options = { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return new Date(dateString).toLocaleDateString(undefined, options);
+        }
+
+        function showToast(message, duration = 3000) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.remove();
+            }, duration);
+        }
+
+        // --- Google API Integration ---
+        async function initializeGapiClient() {
+            try {
+                await gapi.client.init({
+                    discoveryDocs: DISCOVERY_DOCS,
+                });
+                gapiInited = true;
+                maybeEnableButtons();
+            } catch (error) {
+                console.error('Error initializing GAPI client:', error);
+                showToast('Failed to initialize Google APIs.', 5000);
+            }
+        }
+
+        function maybeEnableButtons() {
+            if (gapiInited && gisInited) {
+                loginButton.disabled = false;
+                const token = gapi.client.getToken();
+                if (token) {
+                    updateSignInStatus(true);
+                } else {
+                    updateSignInStatus(false);
+                }
+            } else {
+                loginButton.disabled = true;
+            }
+        }
+
+        function handleAuthClick() {
+            if (!tokenClient) {
+                showToast('Google Sign-In not ready. Please try again.', 3000);
+                console.error('tokenClient is not initialized.');
+                return;
+            }
+            tokenClient.requestAccessToken({prompt: 'consent'});
+        }
+
+        function handleSignOutClick() {
+            const token = gapi.client.getToken();
+            if (token !== null) {
+                google.accounts.oauth2.revoke(token.access_token);
+                gapi.client.setToken(null);
+                updateSignInStatus(false);
+                entries = [];
+                localStorage.removeItem('diaryEntries');
+                driveFileId = null;
+                renderDiary();
+                showToast('Signed out from Google.');
+                resetEntryForm();
+            }
+        }
+
+        async function updateSignInStatus(isSignedIn) {
+            if (isSignedIn) {
+                loginButton.style.display = 'none';
+                userControlsDiv.style.display = 'flex';
+                logoutButton.style.display = 'block';
+                if (gapiInited) {
+                    userStatusSpan.textContent = 'Signed in as ' + (await getUserEmail());
+                    userStatusSpan.style.display = 'block';
+                } else {
+                    userStatusSpan.textContent = 'Signed in (loading profile...)';
+                    userStatusSpan.style.display = 'block';
+                }
+                diaryContainer.classList.add('open');
+                showToast('Signed in. Syncing your diary...');
+                await loadEntries();
+            } else {
+                loginButton.style.display = 'block';
+                userControlsDiv.style.display = 'none';
+                logoutButton.style.display = 'none';
+                userStatusSpan.style.display = 'none';
+                userStatusSpan.textContent = '';
+                diaryContainer.classList.remove('open');
+                if (gapiInited && gisInited) {
+                    showToast('Please sign in to access your diary.');
+                }
+            }
+            updateButtonStates();
+        }
+
+        async function getUserEmail() {
+            try {
+                if (!gapiInited || !gapi.client.getToken()) {
+                    return 'unknown user';
+                }
+                const response = await gapi.client.request({
+                    'path': 'https://www.googleapis.com/oauth2/v2/userinfo',
+                    'method': 'GET',
+                });
+                return response.result.email;
+            } catch (error) {
+                console.error('Error fetching user email:', error);
+                showToast('Failed to fetch user email.', 3000);
+                return 'unknown user';
+            }
+        }
+
+        // --- Google Drive File Management ---
+        async function findDiaryFile() {
+            if (!gapiInited || !gapi.client.getToken()) return null;
+
+            try {
+                const response = await gapi.client.drive.files.list({
+                    q: `name='${DIARY_FILE_NAME}' and mimeType='application/json' and trashed=false`,
+                    spaces: 'drive',
+                    fields: 'files(id, name)',
+                });
+                const files = response.result.files;
+                if (files.length > 0) {
+                    driveFileId = files[0].id;
+                    return files[0].id;
+                }
+            } catch (error) {
+                console.error('Error finding diary file:', error);
+                showToast('Error finding diary file in Drive.', 4000);
+            }
+            return null;
+        }
+
+        async function createDiaryFile() {
+            if (!gapiInited || !gapi.client.getToken()) return null;
+
+            try {
+                const fileMetadata = {
+                    name: DIARY_FILE_NAME,
+                    mimeType: 'application/json',
+                };
+                const media = {
+                    mimeType: 'application/json',
+                    body: JSON.stringify([])
+                };
+                const response = await gapi.client.drive.files.create({
+                    resource: fileMetadata,
+                    media: media,
+                    fields: 'id'
+                });
+                driveFileId = response.result.id;
+                showToast('New diary file created in Google Drive.');
+                return response.result.id;
+            } catch (error) {
+                console.error('Error creating diary file:', error);
+                showToast('Error creating diary file in Drive.', 4000);
+            }
+            return null;
+        }
+
+        async function loadEntriesFromDrive() {
+            if (!gapiInited || !gapi.client.getToken()) return [];
+
+            let fileId = await findDiaryFile();
+            if (!fileId) {
+                fileId = await createDiaryFile();
+                if (!fileId) return [];
+            }
+
+            try {
+                const response = await gapi.client.drive.files.get({
+                    fileId: fileId,
+                    alt: 'media'
+                });
+                if (Array.isArray(response.result)) {
+                    return response.result;
+                } else {
+                    console.warn('Drive file content is not an array, initializing with empty array.');
+                    showToast('Drive file content seems corrupted. Starting fresh locally.', 5000);
+                    return [];
+                }
+            } catch (error) {
+                console.error('Error loading entries from Drive:', error);
+                showToast('Error loading entries from Drive. Data might be corrupted or inaccessible.', 5000);
+                return [];
+            }
+        }
+
+        async function saveEntriesToDrive(currentEntries) {
+            if (!gapiInited || !gapi.client.getToken() || !driveFileId) return;
+
+            try {
+                const media = {
+                    mimeType: 'application/json',
+                    body: JSON.stringify(currentEntries)
+                };
+                await gapi.client.drive.files.update({
+                    fileId: driveFileId,
+                    media: media
+                });
+                showToast('Diary synced to Google Drive!');
+            } catch (error) {
+                console.error('Error saving entries to Drive:', error);
+                showToast('Error saving to Google Drive. Check permissions or network.', 5000);
+            }
+        }
+
+        // --- Diary Logic ---
+        async function loadEntries() {
+            const localEntries = JSON.parse(localStorage.getItem('diaryEntries') || '[]');
+            let driveEntries = [];
+
+            if (gapi.client.getToken()) {
+                driveEntries = await loadEntriesFromDrive();
+            }
+
+            const mergedEntries = [...driveEntries];
+            localEntries.forEach(localEntry => {
+                if (!mergedEntries.some(driveEntry => driveEntry.id === localEntry.id)) {
+                    mergedEntries.push(localEntry);
+                }
+            });
+
+            entries = mergedEntries.sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (entries.length > 0) {
+                currentPageIndex = Math.max(0, entries.length - (entries.length % 2 === 0 && entries.length > 0 ? 2 : 1));
+            } else {
+                currentPageIndex = 0;
+            }
+
+            renderDiary();
+            saveEntriesLocally();
+            if (gapi.client.getToken()) {
+                await saveEntriesToDrive(entries);
+            }
+        }
+
+        function saveEntriesLocally() {
+            localStorage.setItem('diaryEntries', JSON.stringify(entries));
+        }
+
+        function renderDiary() {
+            let leftEntry = null;
+            let rightEntry = null;
+
+            // Clear existing content and actions
+            leftPageContent.innerHTML = '';
+            rightPageContent.innerHTML = '';
+            
+            // Ensure right page content and number are visible by default, then CSS will hide if form is active
+            rightPageContent.style.display = 'flex'; 
+            rightPageNumber.style.display = 'block';
+
+            if (entries.length === 0) {
+                leftPageContent.innerHTML = '<p>Welcome to your Digital Diary! Start by adding your first entry using the "New Entry" button.</p>';
+                leftPageNumber.textContent = 'Page 1';
+                rightPageNumber.textContent = '';
+                currentPageIndex = 0;
+            } else {
+                leftEntry = entries[currentPageIndex];
+                rightEntry = entries[currentPageIndex + 1];
+
+                if (leftEntry) {
+                    leftPageContent.innerHTML = `
+                        <div class="entry-wrapper" data-entry-id="${leftEntry.id}">
+                            <strong>${formatDate(leftEntry.date)}</strong>
+                            <p>${leftEntry.text}</p>
+                            <div class="entry-actions">
+                                <button class="action-button small edit-button" data-id="${leftEntry.id}">Edit</button>
+                                <button class="action-button small delete-button" data-id="${leftEntry.id}">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                    leftPageNumber.textContent = currentPageIndex + 1;
+                } else {
+                    leftPageNumber.textContent = '';
+                }
+
+                if (rightEntry) {
+                    rightPageContent.innerHTML = `
+                        <div class="entry-wrapper" data-entry-id="${rightEntry.id}">
+                            <strong>${formatDate(rightEntry.date)}</strong>
+                            <p>${rightEntry.text}</p>
+                            <div class="entry-actions">
+                                <button class="action-button small edit-button" data-id="${rightEntry.id}">Edit</button>
+                                <button class="action-button small delete-button" data-id="${rightEntry.id}">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                    rightPageNumber.textContent = currentPageIndex + 2;
+                } else {
+                    rightPageNumber.textContent = '';
+                }
+            }
+
+            // Attach event listeners for edit/delete buttons
+            document.querySelectorAll('.edit-button').forEach(button => {
+                button.onclick = () => editEntry(button.dataset.id);
+            });
+            document.querySelectorAll('.delete-button').forEach(button => {
+                button.onclick = () => deleteEntry(button.dataset.id);
+            });
+
+            updateButtonStates();
+        }
+
+        function updateButtonStates() {
+            prevPageBtn.disabled = currentPageIndex <= 0;
+
+            let lastValidLeftPageIndex;
+            if (entries.length === 0) {
+                lastValidLeftPageIndex = 0;
+            } else if (entries.length % 2 === 0) {
+                lastValidLeftPageIndex = entries.length - 2;
+            } else {
+                lastValidLeftPageIndex = entries.length - 1;
+            }
+            nextPageBtn.disabled = currentPageIndex >= lastValidLeftPageIndex || entries.length === 0;
+
+            const isSignedIn = gapiInited && gapi.client.getToken();
+            saveEntryButton.disabled = !isSignedIn;
+            newEntryBtn.disabled = !isSignedIn;
+        }
+
+        function goToPrevPage() {
+            if (currentPageIndex > 0) {
+                currentPageIndex = Math.max(0, currentPageIndex - 2);
+                renderDiary();
+                resetEntryForm(); // Reset form on page navigation
+            }
+        }
+
+        function goToNextPage() {
+            let lastValidLeftPageIndex;
+            if (entries.length === 0) {
+                lastValidLeftPageIndex = 0;
+            } else if (entries.length % 2 === 0) {
+                lastValidLeftPageIndex = entries.length - 2;
+            } else {
+                lastValidLeftPageIndex = entries.length - 1;
+            }
+
+            if (currentPageIndex < lastValidLeftPageIndex) {
+                currentPageIndex = Math.min(lastValidLeftPageIndex, currentPageIndex + 2);
+                renderDiary();
+                resetEntryForm(); // Reset form on page navigation
+            }
+        }
+
+        async function saveEntry() {
+            const text = newEntryText.value.trim();
+            if (text) {
+                if (editingEntryId) {
+                    // Edit existing entry
+                    const entryIndex = entries.findIndex(e => e.id === editingEntryId);
+                    if (entryIndex !== -1) {
+                        entries[entryIndex].text = text;
+                        showToast('Entry updated!');
+                    }
+                } else {
+                    // Add new entry
+                    const newEntry = {
+                        id: generateUniqueId(),
+                        date: new Date().toISOString(),
+                        text: text
+                    };
+                    entries.push(newEntry);
+                    showToast('New entry added!');
+                }
+
+                entries.sort((a, b) => new Date(a.date) - new Date(b.date));
+                saveEntriesLocally();
+                if (gapi.client.getToken()) {
+                    await saveEntriesToDrive(entries);
+                } else {
+                    showToast('Entry saved locally. Sign in to sync with Google Drive.');
+                }
+
+                resetEntryForm(); // Reset form after save
+                currentPageIndex = Math.max(0, entries.length - (entries.length % 2 === 0 && entries.length > 0 ? 2 : 1));
+                renderDiary();
+            } else {
+                showToast('Please write something before saving an entry.', 2000);
+            }
+        }
+
+        function editEntry(id) {
+            const entryToEdit = entries.find(e => e.id === id);
+            if (entryToEdit) {
+                editingEntryId = id;
+                newEntryText.value = entryToEdit.text;
+                formTitle.textContent = 'Edit Entry';
+                saveEntryButton.textContent = 'Save Changes';
+                currentEntryDateSpan.textContent = `Original Date: ${formatDate(entryToEdit.date)}`;
+                currentEntryDateSpan.style.display = 'block';
+                cancelEditButton.style.display = 'inline-block';
+                
+                diaryContainer.classList.add('form-active'); // Add class to diary container
+                entryFormContainer.classList.add('visible'); // Show the form by adding 'visible' class
+                
+                newEntryText.focus();
+                // Scroll form into view if needed
+                entryFormContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        async function deleteEntry(id) {
+            if (confirm('Are you sure you want to delete this entry?')) {
+                const initialLength = entries.length;
+                entries = entries.filter(e => e.id !== id);
+
+                if (entries.length < initialLength) {
+                    saveEntriesLocally();
+                    if (gapi.client.getToken()) {
+                        await saveEntriesToDrive(entries);
+                    } else {
+                        showToast('Entry deleted locally. Sync with Google Drive when online.');
+                    }
+
+                    // Adjust currentPageIndex if the last entries were deleted
+                    if (entries.length === 0) {
+                        currentPageIndex = 0;
+                    } else if (currentPageIndex >= entries.length) { // If current page is now past the end
+                        currentPageIndex = Math.max(0, entries.length - (entries.length % 2 === 0 ? 2 : 1));
+                    }
+                    
+                    renderDiary();
+                    resetEntryForm(); // Reset form after delete
+                    showToast('Entry deleted successfully.');
+                } else {
+                    showToast('Entry not found or already deleted.', 3000);
+                }
+            }
+        }
+
+        // NEW: Function to prepare the form for a new entry
+        function openNewEntryForm() {
+            resetEntryForm(); // Clear any previous edit state
+            diaryContainer.classList.add('form-active'); // Activate form view
+            entryFormContainer.classList.add('visible'); // Show the form
+            newEntryText.focus(); // Focus on the textarea
+            entryFormContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+
+        function resetEntryForm() {
+            editingEntryId = null;
+            newEntryText.value = '';
+            formTitle.textContent = 'New Entry';
+            saveEntryButton.textContent = 'Add Entry';
+            currentEntryDateSpan.style.display = 'none';
+            currentEntryDateSpan.textContent = '';
+            cancelEditButton.style.display = 'none';
+            
+            diaryContainer.classList.remove('form-active'); // Remove class from diary container
+            entryFormContainer.classList.remove('visible'); // Hide the form by removing 'visible' class
+        }
+
+        // --- Event Listeners ---
+        loginButton.addEventListener('click', handleAuthClick);
+        diaryCover.addEventListener('click', () => { // Allow clicking cover to attempt sign-in
+            if (!gapi.client.getToken()) {
+                handleAuthClick();
+            }
+        });
+        logoutButton.addEventListener('click', handleSignOutClick);
+        prevPageBtn.addEventListener('click', goToPrevPage);
+        nextPageBtn.addEventListener('click', goToNextPage);
+        newEntryBtn.addEventListener('click', openNewEntryForm);
+        saveEntryButton.addEventListener('click', saveEntry);
+        cancelEditButton.addEventListener('click', resetEntryForm);
+
+        // Initial setup on DOMContentLoaded
+        document.addEventListener('DOMContentLoaded', () => {
+            loginButton.disabled = true;
+            userControlsDiv.style.display = 'none';
+            saveEntryButton.disabled = true;
+            newEntryBtn.disabled = true;
+            
+            entries = JSON.parse(localStorage.getItem('diaryEntries') || '[]');
+            renderDiary();
+        });
+
+        // Add keyboard navigation for desktop
+        document.addEventListener('keydown', (e) => {
+            // Only allow navigation if the form is NOT active and diary is open
+            if (diaryContainer.classList.contains('open') && !entryFormContainer.classList.contains('visible') && !newEntryText.matches(':focus')) {
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    goToPrevPage();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    goToNextPage();
+                }
+            }
+        });
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(registration => {
+                        console.log('Service Worker registered:', registration);
+                    })
+                    .catch(error => {
+                        console.error('Service Worker registration failed:', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My Dear Diary</title>
+
+    <!-- PWA related meta tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#fdfdfd">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <style>
+        /* Global Reset */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --diary-bg: #fdfdfd;
+            --page-bg: #fffbf5;
+            --paper-texture: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="25px"><rect x="0" y="0" width="100%" height="100%" fill="none"/><line x1="0" y1="24" x2="100%" y2="24" stroke="%23e0e0e0" stroke-width="1"/></svg>'); /* Adjusted for single line */
+            --text-color: #333;
+            --accent-color: #a0522d;
+            --shadow-color: rgba(0, 0, 0, 0.15);
+            --cover-color: #8b4513;
+            --cover-text-color: #fdfdfd;
+            --border-radius: 8px;
+            --page-radius: 4px;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(to right, #ece9e6, #fff);
+            color: var(--text-color);
+            overflow: hidden; /* Prevent scroll on page turn */
+        }
+
+        #user-controls {
+            position: absolute; /* Position relative to the nearest positioned ancestor (body) */
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px; /* Space between button and status */
+            z-index: 100; /* Ensure it's above other elements */
+            color: var(--text-color); /* Readable text color */
+            background-color: rgba(255, 255, 255, 0.8); /* Slight background for readability */
+            padding: 10px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: left; /* Ensure text alignment is normal */
+        }
+        /* Override any default button margins */
+        #user-controls #logout-button {
+            margin: 0;
+        }
+        #user-controls #user-status {
+            margin: 0; /* Override default margin if any */
+            color: var(--text-color); /* Ensure readability */
+            font-size: 0.9em;
+        }
+
+        /* Update responsive rule for mobile to position user-controls if needed */
+        @media (max-width: 768px) {
+            #user-controls {
+                top: 10px;
+                left: 10px;
+                padding: 8px;
+                gap: 8px;
+            }
+        }
+
+        /* --- Diary Container --- */
+        .diary-container {
+            position: relative;
+            width: 90%;
+            max-width: 900px; /* Adjust max-width for overall diary size */
+            height: 60vh; /* Adjust height for overall diary size */
+            max-height: 700px;
+            display: flex;
+            perspective: 2000px; /* For 3D page turn effect */
+            box-shadow: 0 10px 30px var(--shadow-color);
+            border-radius: var(--border-radius);
+            background-color: var(--diary-bg);
+            margin: 20px;
+            /* New: Ensures the .open class on this container can control children */
+            transition: background-color 0.8s ease-in-out; /* For smooth cover open */
+        }
+
+        /* --- Diary Cover --- */
+        .diary-cover {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--cover-color);
+            border-radius: var(--border-radius);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: var(--cover-text-color);
+            z-index: 10;
+            transition: transform 0.8s ease-in-out, background-color 0.8s ease-in-out;
+            transform-origin: left center;
+            padding: 20px;
+            will-change: transform; /* Optimize animation */
+        }
+
+        /* The cover rotates when its PARENT has the .open class */
+        .diary-container.open .diary-cover { /* FIX: Target .diary-cover when parent has .open */
+            transform: rotateY(-180deg);
+            background-color: var(--diary-bg); /* Match inner pages when open */
+            z-index: 0; /* Send to back when open */
+            pointer-events: none; /* Make it unclickable when open */
+        }
+
+        .diary-cover h1 {
+            font-family: 'Playfair Display', serif; /* A more elegant font */
+            font-size: clamp(1.8em, 4vw, 3em);
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .diary-cover p {
+            font-style: italic;
+            font-size: clamp(0.9em, 2vw, 1.2em);
+            margin-bottom: 20px;
+        }
+
+        .diary-cover .action-button {
+            margin: 5px;
+        }
+        
+        #user-status {
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.8);
+            text-align: center;
+        }
+        /* No need for .diary-cover.open #user-status, it's covered by cover transform */
+
+        /* --- Diary Pages (Left and Right) --- */
+        .diary-page {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background-color: var(--page-bg);
+            padding: 20px;
+            border-radius: var(--page-radius);
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .left-page {
+            left: 0;
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            z-index: 1; /* Below right page usually */
+            border-right: 1px solid rgba(0,0,0,0.1); /* Spine effect */
+        }
+
+        .right-page {
+            right: 0;
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            z-index: 2; /* Always on top */
+            border-left: 1px solid rgba(0,0,0,0.1); /* Spine effect */
+        }
+
+        .diary-page::-webkit-scrollbar {
+            width: 6px;
+        }
+        .diary-page::-webkit-scrollbar-thumb {
+            background-color: var(--accent-color);
+            border-radius: 3px;
+        }
+        .diary-page::-webkit-scrollbar-track {
+            background-color: #f1f1f1;
+        }
+
+        .page-content {
+            flex-grow: 1;
+            line-height: 1.6;
+            white-space: pre-wrap; /* Preserve line breaks */
+            font-size: clamp(0.9em, 1.8vw, 1em);
+            background-image: var(--paper-texture);
+            background-size: 100% 25px; /* Adjust line spacing */
+            padding-top: 5px; /* Offset for first line */
+            min-height: 100%; /* Ensure background lines fill the page */
+        }
+        .page-content p {
+             margin-bottom: 1em;
+        }
+        .page-content strong {
+            display: block;
+            font-size: 1.1em;
+            margin-bottom: 0.5em;
+            color: var(--accent-color);
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 10px;
+            font-size: 0.8em;
+            color: #aaa;
+            width: calc(100% - 40px); /* Account for padding */
+            text-align: center;
+        }
+        .left-page .page-number {
+            left: 20px;
+        }
+        .right-page .page-number {
+            right: 20px;
+        }
+
+        /* --- Diary Controls --- */
+        .diary-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 3; /* Above pages */
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none;
+        }
+        .diary-container.open .diary-controls {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .nav-button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            font-size: 1.2em;
+            transition: background-color 0.2s;
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        .nav-button:hover:not(:disabled) {
+            background-color: #924727;
+        }
+        .nav-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* --- Entry Form --- */
+        .entry-form-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: calc(50% - 40px); /* Roughly half page width */
+            background-color: var(--page-bg);
+            padding: 15px;
+            border-radius: var(--page-radius);
+            box-shadow: 0 5px 15px var(--shadow-color);
+            display: none; /* Initially hidden */
+            flex-direction: column;
+            gap: 10px;
+            z-index: 5; /* Above other content */
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none;
+        }
+        .diary-container.open .entry-form-container {
+            display: flex; /* Show when diary is open */
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .entry-form-container h2 {
+            font-size: 1.2em;
+            color: var(--accent-color);
+            margin-bottom: 5px;
+        }
+
+        #new-entry-text {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: var(--page-radius);
+            font-family: 'Georgia', serif;
+            font-size: 1em;
+            resize: vertical;
+            line-height: 1.5;
+            background-image: var(--paper-texture);
+            background-size: 100% 25px;
+            background-repeat: repeat-y;
+            padding-top: 5px;
+        }
+
+        #new-entry-text:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(160, 82, 45, 0.2);
+        }
+
+        .action-button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        .action-button:hover {
+            background-color: #924727;
+            transform: translateY(-1px);
+        }
+        .action-button:active {
+            transform: translateY(1px);
+        }
+        .action-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* --- Toasts / Notifications --- */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+        .toast {
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            opacity: 0;
+            animation: fadein 0.5s forwards, fadeout 0.5s 2.5s forwards;
+            min-width: 200px;
+            text-align: center;
+        }
+
+        @keyframes fadein {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeout {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(20px); }
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 768px) {
+            .diary-container {
+                flex-direction: column;
+                height: auto;
+                min-height: 90vh;
+                max-width: 95%;
+            }
+
+            .diary-cover {
+                width: 100%;
+                height: 50%; /* Cover takes half screen on mobile */
+                border-radius: var(--border-radius);
+                transform-origin: top center;
+            }
+            .diary-container.open .diary-cover { /* FIX: Target .diary-cover when parent has .open */
+                transform: rotateX(-180deg); /* Flip up on mobile */
+                z-index: 0;
+            }
+
+            .diary-page {
+                width: 100%;
+                height: calc(50% - 10px); /* Each page half of remaining height, with gap */
+                position: relative;
+                top: auto;
+                left: auto;
+                right: auto;
+                margin-top: 10px; /* Space between pages */
+                box-shadow: 0 5px 15px var(--shadow-color);
+                border: none;
+            }
+
+            .left-page, .right-page {
+                border-radius: var(--page-radius);
+                margin: 5px 0;
+            }
+            .left-page { order: 1; }
+            .right-page { order: 2; } /* Stack them */
+
+            .diary-container.open .left-page { display: flex; }
+            .diary-container.open .right-page { display: flex; }
+
+            .entry-form-container {
+                width: calc(100% - 40px);
+                top: auto;
+                right: 20px;
+                left: 20px;
+                bottom: 20px;
+                z-index: 10; /* Bring form to front on mobile */
+                position: fixed; /* Fixed position for form */
+                background-color: var(--page-bg);
+                padding: 15px;
+                border-radius: var(--page-radius);
+                box-shadow: 0 -5px 15px var(--shadow-color);
+                max-height: 50%;
+                overflow-y: auto;
+            }
+            .diary-controls {
+                bottom: 10px;
+                gap: 10px;
+            }
+            .nav-button {
+                padding: 6px 12px;
+                font-size: 1em;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .diary-container {
+                margin: 10px;
+            }
+            .diary-cover h1 {
+                font-size: 2em;
+            }
+            .diary-cover p {
+                font-size: 1em;
+            }
+            .action-button {
+                padding: 8px 15px;
+                font-size: 0.9em;
+            }
+            .page-content {
+                font-size: 0.85em;
+            }
+            .entry-form-container {
+                padding: 10px;
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+            }
+            #new-entry-text {
+                min-height: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- NEW: Container for user controls (logout, status) -->
+    <div id="user-controls" style="display: none;"> <!-- Initially hidden -->
+        <button id="logout-button" class="action-button">Sign out</button>
+        <span id="user-status"></span>
+    </div>
+
+    <div class="diary-container">
+        <div class="diary-cover" id="diary-cover">
+            <h1>My Dear Diary</h1>
+            <p>Your thoughts, preserved digitally.</p>
+            <button id="login-button" class="action-button">Sign in with Google</button>
+            <!-- REMOVED logout-button and user-status from here -->
+        </div>
+        <div class="diary-page left-page" id="left-page">
+            <div class="page-content" id="left-page-content"></div>
+            <p class="page-number left-page-num" id="left-page-number"></p>
+        </div>
+        <div class="diary-page right-page" id="right-page">
+            <div class="page-content" id="right-page-content"></div>
+            <p class="page-number right-page-num" id="right-page-number"></p>
+        </div>
+        <div class="diary-controls">
+            <button id="prev-page" class="nav-button">&lt; Prev</button>
+            <button id="next-page" class="nav-button">Next &gt;</button>
+        </div>
+
+        <div class="entry-form-container" id="entry-form-container">
+            <h2>New Entry</h2>
+            <textarea id="new-entry-text" placeholder="Write your thoughts here..."></textarea>
+            <button id="add-entry-button" class="action-button">Add Entry</button>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+    <script>
+        // --- Configuration ---
+        const CLIENT_ID = '937851485295-1a0etoej14h316ks5ihr43gdubq1oa1m.apps.googleusercontent.com'; // <--- IMPORTANT: Replace with your Client ID
+        const DISCOVERY_DOCS = ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'];
+        const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+        const DIARY_FILE_NAME = 'MyDearDiary.json';
+
+        // --- DOM Elements ---
+        const diaryCover = document.getElementById('diary-cover');
+        const loginButton = document.getElementById('login-button');
+        const logoutButton = document.getElementById('logout-button');
+        const userStatusSpan = document.getElementById('user-status');
+        const userControlsDiv = document.getElementById('user-controls'); // NEW LINE
+        const leftPageContent = document.getElementById('left-page-content');
+        const rightPageContent = document.getElementById('right-page-content');
+        const leftPageNumber = document.getElementById('left-page-number');
+        const rightPageNumber = document.getElementById('right-page-number');
+        const prevPageBtn = document.getElementById('prev-page');
+        const nextPageBtn = document.getElementById('next-page');
+        const addEntryBtn = document.getElementById('add-entry-button');
+        const newEntryText = document.getElementById('new-entry-text');
+        const diaryContainer = document.querySelector('.diary-container');
+        const entryFormContainer = document.getElementById('entry-form-container');
+        const toastContainer = document.getElementById('toast-container');
+
+        // --- Global State ---
+        let tokenClient;
+        let gapiInited = false;
+        let gisInited = false;
+        let entries = [];
+        let currentPageIndex = 0;
+        let driveFileId = null;
+
+        // --- Utility Functions ---
+        function generateUniqueId() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        function formatDate(dateString) {
+            const options = { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return new Date(dateString).toLocaleDateString(undefined, options);
+        }
+
+        function showToast(message, duration = 3000) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.remove();
+            }, duration);
+        }
+
+        // --- Google API Integration ---
+        function gapiLoaded() {
+            gapi.load('client', initializeGapiClient);
+        }
+
+        function gisLoaded() {
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: (tokenResponse) => {
+                    if (tokenResponse.error !== undefined) {
+                        console.error('Google Sign-In Error:', tokenResponse);
+                        showToast('Sign-in failed: ' + tokenResponse.error, 5000);
+                        return;
+                    }
+                    gapi.client.setToken(tokenResponse);
+                    updateSignInStatus(true);
+                },
+            });
+            gisInited = true;
+            maybeEnableButtons();
+        }
+
+        async function initializeGapiClient() {
+            try {
+                await gapi.client.init({
+                    discoveryDocs: DISCOVERY_DOCS,
+                });
+                gapiInited = true;
+                maybeEnableButtons();
+            } catch (error) {
+                console.error('Error initializing GAPI client:', error);
+                showToast('Failed to initialize Google APIs.', 5000);
+            }
+        }
+
+        function maybeEnableButtons() {
+            if (gapiInited && gisInited) {
+                loginButton.disabled = false;
+                const token = gapi.client.getToken();
+                if (token) {
+                    updateSignInStatus(true);
+                } else {
+                    updateSignInStatus(false);
+                }
+            } else {
+                loginButton.disabled = true;
+            }
+        }
+
+        function handleAuthClick() {
+            if (!tokenClient) {
+                showToast('Google Sign-In not ready. Please try again.', 3000);
+                console.error('tokenClient is not initialized.');
+                return;
+            }
+            tokenClient.requestAccessToken({prompt: 'consent'});
+        }
+
+        function handleSignOutClick() {
+            const token = gapi.client.getToken();
+            if (token !== null) {
+                google.accounts.oauth2.revoke(token.access_token);
+                gapi.client.setToken(null);
+                updateSignInStatus(false);
+                entries = [];
+                localStorage.removeItem('diaryEntries');
+                driveFileId = null;
+                renderDiary();
+                showToast('Signed out from Google.');
+            }
+        }
+
+        async function updateSignInStatus(isSignedIn) {
+            if (isSignedIn) {
+                loginButton.style.display = 'none';
+                userControlsDiv.style.display = 'flex'; // NEW/MODIFIED: Show the user controls container
+                logoutButton.style.display = 'block'; // Keep this to explicitly show the button within the new container
+                if (gapiInited) {
+                    userStatusSpan.textContent = 'Signed in as ' + (await getUserEmail());
+                    userStatusSpan.style.display = 'block';
+                } else {
+                    userStatusSpan.textContent = 'Signed in (loading profile...)';
+                    userStatusSpan.style.display = 'block';
+                }
+                // FIX: Add 'open' class to diaryContainer
+                diaryContainer.classList.add('open');
+                showToast('Signed in. Syncing your diary...');
+                await loadEntries();
+            } else {
+                loginButton.style.display = 'block';
+                userControlsDiv.style.display = 'none'; // NEW/MODIFIED: Hide the user controls container
+                logoutButton.style.display = 'none'; // Ensure button is hidden
+                userStatusSpan.style.display = 'none'; // Ensure status is hidden
+                userStatusSpan.textContent = '';
+                // FIX: Remove 'open' class from diaryContainer
+                diaryContainer.classList.remove('open');
+                if (gapiInited && gisInited) {
+                    showToast('Please sign in to access your diary.');
+                }
+            }
+            updateButtonStates();
+        }
+
+        async function getUserEmail() {
+            try {
+                if (!gapiInited || !gapi.client.getToken()) {
+                    return 'unknown user';
+                }
+                const response = await gapi.client.request({
+                    'path': 'https://www.googleapis.com/oauth2/v2/userinfo',
+                    'method': 'GET',
+                });
+                return response.result.email;
+            } catch (error) {
+                console.error('Error fetching user email:', error);
+                showToast('Failed to fetch user email.', 3000);
+                return 'unknown user';
+            }
+        }
+
+        // --- Google Drive File Management ---
+        async function findDiaryFile() {
+            if (!gapiInited || !gapi.client.getToken()) return null;
+
+            try {
+                const response = await gapi.client.drive.files.list({
+                    q: `name='${DIARY_FILE_NAME}' and mimeType='application/json' and trashed=false`,
+                    spaces: 'drive',
+                    fields: 'files(id, name)',
+                });
+                const files = response.result.files;
+                if (files.length > 0) {
+                    driveFileId = files[0].id;
+                    return files[0].id;
+                }
+            } catch (error) {
+                console.error('Error finding diary file:', error);
+                showToast('Error finding diary file in Drive.', 4000);
+            }
+            return null;
+        }
+
+        async function createDiaryFile() {
+            if (!gapiInited || !gapi.client.getToken()) return null;
+
+            try {
+                const fileMetadata = {
+                    name: DIARY_FILE_NAME,
+                    mimeType: 'application/json',
+                };
+                const media = {
+                    mimeType: 'application/json',
+                    body: JSON.stringify([])
+                };
+                const response = await gapi.client.drive.files.create({
+                    resource: fileMetadata,
+                    media: media,
+                    fields: 'id'
+                });
+                driveFileId = response.result.id;
+                showToast('New diary file created in Google Drive.');
+                return response.result.id;
+            } catch (error) {
+                console.error('Error creating diary file:', error);
+                showToast('Error creating diary file in Drive.', 4000);
+            }
+            return null;
+        }
+
+        async function loadEntriesFromDrive() {
+            if (!gapiInited || !gapi.client.getToken()) return [];
+
+            let fileId = await findDiaryFile();
+            if (!fileId) {
+                fileId = await createDiaryFile();
+                if (!fileId) return [];
+            }
+
+            try {
+                const response = await gapi.client.drive.files.get({
+                    fileId: fileId,
+                    alt: 'media'
+                });
+                if (Array.isArray(response.result)) {
+                    return response.result;
+                } else {
+                    console.warn('Drive file content is not an array, initializing with empty array.');
+                    showToast('Drive file content seems corrupted. Starting fresh locally.', 5000);
+                    return [];
+                }
+            } catch (error) {
+                console.error('Error loading entries from Drive:', error);
+                showToast('Error loading entries from Drive. Data might be corrupted or inaccessible.', 5000);
+                return [];
+            }
+        }
+
+        async function saveEntriesToDrive(currentEntries) {
+            if (!gapiInited || !gapi.client.getToken() || !driveFileId) return;
+
+            try {
+                const media = {
+                    mimeType: 'application/json',
+                    body: JSON.stringify(currentEntries)
+                };
+                await gapi.client.drive.files.update({
+                    fileId: driveFileId,
+                    media: media
+                });
+                showToast('Diary synced to Google Drive!');
+            } catch (error) {
+                console.error('Error saving entries to Drive:', error);
+                showToast('Error saving to Google Drive. Check permissions or network.', 5000);
+            }
+        }
+
+        // --- Diary Logic ---
+        async function loadEntries() {
+            const localEntries = JSON.parse(localStorage.getItem('diaryEntries') || '[]');
+            let driveEntries = [];
+
+            if (gapi.client.getToken()) {
+                driveEntries = await loadEntriesFromDrive();
+            }
+
+            const mergedEntries = [...driveEntries];
+            localEntries.forEach(localEntry => {
+                if (!mergedEntries.some(driveEntry => driveEntry.id === localEntry.id)) {
+                    mergedEntries.push(localEntry);
+                }
+            });
+
+            entries = mergedEntries.sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (entries.length > 0) {
+                currentPageIndex = Math.max(0, entries.length - (entries.length % 2 === 0 && entries.length > 0 ? 2 : 1));
+            } else {
+                currentPageIndex = 0;
+            }
+
+            renderDiary();
+            saveEntriesLocally();
+            if (gapi.client.getToken()) {
+                await saveEntriesToDrive(entries);
+            }
+        }
+
+        function saveEntriesLocally() {
+            localStorage.setItem('diaryEntries', JSON.stringify(entries));
+        }
+
+        function renderDiary() {
+            let leftEntry = null;
+            let rightEntry = null;
+
+            if (entries.length === 0) {
+                leftPageContent.innerHTML = '<p>Welcome to your Digital Diary! Start by adding your first entry.</p>';
+                rightPageContent.innerHTML = '';
+                leftPageNumber.textContent = 'Page 1';
+                rightPageNumber.textContent = '';
+                currentPageIndex = 0;
+            } else {
+                leftEntry = entries[currentPageIndex];
+                rightEntry = entries[currentPageIndex + 1];
+
+                leftPageContent.innerHTML = leftEntry ? `<strong>${formatDate(leftEntry.date)}</strong><p>${leftEntry.text}</p>` : '';
+                leftPageNumber.textContent = leftEntry ? (currentPageIndex + 1) : '';
+
+                rightPageContent.innerHTML = rightEntry ? `<strong>${formatDate(rightEntry.date)}</strong><p>${rightEntry.text}</p>` : '';
+                rightPageNumber.textContent = rightEntry ? (currentPageIndex + 2) : '';
+            }
+            updateButtonStates();
+        }
+
+        function updateButtonStates() {
+            prevPageBtn.disabled = currentPageIndex <= 0;
+
+            let lastValidLeftPageIndex;
+            if (entries.length === 0) {
+                lastValidLeftPageIndex = 0;
+            } else if (entries.length % 2 === 0) {
+                lastValidLeftPageIndex = entries.length - 2;
+            } else {
+                lastValidLeftPageIndex = entries.length - 1;
+            }
+            nextPageBtn.disabled = currentPageIndex >= lastValidLeftPageIndex || entries.length === 0;
+
+            if (gapiInited) {
+                addEntryBtn.disabled = !gapi.client.getToken();
+            } else {
+                addEntryBtn.disabled = true;
+            }
+        }
+
+        // FIX: Moved functions to global scope
+        function goToPrevPage() {
+            if (currentPageIndex > 0) {
+                currentPageIndex = Math.max(0, currentPageIndex - 2);
+                renderDiary();
+            }
+        }
+
+        // FIX: Moved functions to global scope
+        function goToNextPage() {
+            let lastValidLeftPageIndex;
+            if (entries.length === 0) {
+                lastValidLeftPageIndex = 0;
+            } else if (entries.length % 2 === 0) {
+                lastValidLeftPageIndex = entries.length - 2;
+            } else {
+                lastValidLeftPageIndex = entries.length - 1;
+            }
+
+            if (currentPageIndex < lastValidLeftPageIndex) {
+                currentPageIndex = Math.min(lastValidLeftPageIndex, currentPageIndex + 2);
+                renderDiary();
+            }
+        }
+
+        // FIX: Moved functions to global scope
+        async function addEntry() {
+            const text = newEntryText.value.trim();
+            if (text) {
+                const newEntry = {
+                    id: generateUniqueId(),
+                    date: new Date().toISOString(),
+                    text: text
+                };
+                entries.push(newEntry);
+                entries.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                saveEntriesLocally();
+                if (gapi.client.getToken()) {
+                    await saveEntriesToDrive(entries);
+                } else {
+                    showToast('Entry saved locally. Sign in to sync with Google Drive.');
+                }
+
+                newEntryText.value = '';
+                currentPageIndex = Math.max(0, entries.length - (entries.length % 2 === 0 && entries.length > 0 ? 2 : 1));
+                renderDiary();
+            } else {
+                showToast('Please write something before adding an entry.', 2000);
+            }
+        }
+
+        // --- Event Listeners ---
+        loginButton.addEventListener('click', handleAuthClick);
+        logoutButton.addEventListener('click', handleSignOutClick);
+        prevPageBtn.addEventListener('click', goToPrevPage);
+        nextPageBtn.addEventListener('click', goToNextPage);
+        addEntryBtn.addEventListener('click', addEntry);
+
+        // Initial setup on DOMContentLoaded
+        document.addEventListener('DOMContentLoaded', () => {
+            loginButton.disabled = true;
+            logoutButton.style.display = 'block'; // Keep this as 'block' because userControlsDiv hides it
+            addEntryBtn.disabled = true;
+            // userStatusSpan.style.display = 'none'; // REMOVE OR COMMENT OUT THIS LINE
+            userControlsDiv.style.display = 'none'; // NEW: Ensure the whole container is hidden on load
+
+            entries = JSON.parse(localStorage.getItem('diaryEntries') || '[]');
+            renderDiary();
+        });
+
+        // Add keyboard navigation for desktop
+        document.addEventListener('keydown', (e) => {
+            // FIX: Check if diaryContainer has 'open' class
+            if (diaryContainer.classList.contains('open') && !newEntryText.matches(':focus')) {
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    goToPrevPage();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    goToNextPage();
+                }
+            }
+        });
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(registration => {
+                        console.log('Service Worker registered:', registration);
+                    })
+                    .catch(error => {
+                        console.error('Service Worker registration failed:', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
+
+----------------------------------------------
+
+add delete and edit and manage an entry controls.
+modify the css of the website so it looks clean and perfect and minimal.
+make it responsive so any user on any device can use it.
+
